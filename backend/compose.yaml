@@ -1,0 +1,63 @@
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs:
+    - /tmp:size=256m,mode=1777
+  pids_limit: 128
+x-app: &app
+  <<: *hardening
+  env_file: .env
+  volumes: [files:/data]
+  networks: [private]
+  restart: unless-stopped
+services:
+  api:
+    <<: *app
+    build:
+      context: .
+      target: api
+    networks: [private, edge]
+    ports: ['127.0.0.1:8000:8000']
+    mem_limit: 512m
+    depends_on: [redis, clamav]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+      interval: 30s
+      timeout: 7s
+      retries: 3
+      start_period: 120s
+  worker:
+    <<: *app
+    build:
+      context: .
+      target: worker
+    mem_limit: 1536m
+    cpus: 2
+    depends_on: [redis]
+  scheduler:
+    <<: *app
+    build:
+      context: .
+      target: api
+    command: [celery, -A, service.queue, beat, --schedule=/tmp/quickflip-beat, --pidfile=/tmp/beat.pid, --loglevel=WARNING]
+    volumes: []
+    depends_on: [redis]
+  redis:
+    image: redis:7-alpine
+    command: [redis-server, --save, '', --appendonly, 'no', --maxmemory, 128mb, --maxmemory-policy, noeviction]
+    networks: [private]
+    restart: unless-stopped
+  clamav:
+    image: clamav/clamav:stable
+    networks: [private, updates]
+    volumes: [signatures:/var/lib/clamav, ./clamd.conf:/etc/clamav/clamd.conf:ro]
+    restart: unless-stopped
+volumes:
+  files:
+  signatures:
+networks:
+  private:
+    internal: true
+  edge:
+  updates:

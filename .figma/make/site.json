@@ -1,0 +1,10 @@
+{
+  "description": "Convert, compress, merge, and edit PDFs and documents online with a fast, privacy-focused file converter designed for effortless use on any device.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
